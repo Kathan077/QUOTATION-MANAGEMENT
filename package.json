@@ -1,0 +1,17 @@
+{
+  "name": "sanmora-quotation-management",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-grade Cloud-Based Quotation Management Software",
+  "scripts": {
+    "install:server": "npm --prefix server install",
+    "install:client": "npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "start:server": "npm --prefix server start",
+    "seed:server": "npm --prefix server run seed",
+    "test:server": "npm --prefix server test",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build"
+  }
+}
+

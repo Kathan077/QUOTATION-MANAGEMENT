@@ -1,0 +1,87 @@
+const path = require('path');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const compression = require('compression');
+const cookieParser = require('cookie-parser');
+const morgan = require('morgan');
+
+const { env } = require('./config/env');
+const logger = require('./config/logger');
+const { apiLimiter } = require('./middlewares/rateLimiter.middleware');
+const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
+const apiV1Routes = require('./routes');
+
+const app = express();
+
+// Trust first proxy when running behind reverse proxies (Nginx, Render, Railway, AWS ALB)
+app.set('trust proxy', 1);
+
+// Security & HTTP hardening headers (allow cross-origin embedding for uploaded product/logo assets)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
+// CORS policy restricted to configured client origin
+app.use(
+  cors({
+    origin: env.clientUrl,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
+
+// Request parsing & response compression
+app.use(compression());
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(cookieParser());
+
+// HTTP request logging routed through Winston
+if (!env.isTest) {
+  app.use(
+    morgan(env.isProduction ? 'combined' : 'dev', {
+      stream: {
+        write: (message) => logger.info(message.trim()),
+      },
+    })
+  );
+}
+
+// Serve uploaded static assets (product photos & company logo) with 1-day HTTP cache
+app.use(
+  '/uploads',
+  express.static(path.resolve(__dirname, '../uploads'), {
+    maxAge: '1d',
+    etag: true,
+  })
+);
+
+// Prevent shared proxy or browser caching of private API payloads
+app.use(env.apiPrefix, (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+// Apply rate limiting across all versioned API routes
+app.use(env.apiPrefix, apiLimiter, apiV1Routes);
+
+// Root landing route
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Sanmora Quotation Management Software API',
+    healthCheck: `${env.apiPrefix}/health`,
+    dbDiagnostics: `${env.apiPrefix}/health/db-test`,
+  });
+});
+
+// 404 & global error handling
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+module.exports = app;
+

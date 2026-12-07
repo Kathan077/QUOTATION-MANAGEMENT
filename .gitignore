@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+client/.env
+client/.env.*
+!client/.env.example
+server/.env
+server/.env.*
+!server/.env.example
+
+# Build outputs
+dist/
+build/
+client/dist/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+server/logs/*
+!server/logs/.gitkeep
+
+# Uploaded runtime assets
+server/uploads/products/*
+!server/uploads/products/.gitkeep
+server/uploads/company/*
+!server/uploads/company/.gitkeep
+
+# Database backups
+server/backups/*
+!server/backups/.gitkeep
+
+# Coverage & test artifacts
+coverage/
+.nyc_output/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
