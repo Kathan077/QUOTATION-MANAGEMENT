@@ -1,0 +1,11 @@
+.lead-convert-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+@media (max-width: 640px) {
+  .lead-convert-grid {
+    grid-template-columns: 1fr;
+  }
+}

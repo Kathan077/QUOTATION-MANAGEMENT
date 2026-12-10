@@ -34,6 +34,11 @@ const quotationItemSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    make: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     hsnCode: {
       type: String,
       trim: true,
@@ -186,6 +191,11 @@ const quotationSchema = new mongoose.Schema(
       default: true,
     },
     revisionNotes: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    subject: {
       type: String,
       trim: true,
       default: '',

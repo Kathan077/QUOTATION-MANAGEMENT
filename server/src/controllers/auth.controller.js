@@ -25,7 +25,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const refresh = asyncHandler(async (req, res) => {
-  const rawRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+  const rawRefreshToken = req.body?.refreshToken || req.cookies?.refreshToken;
   const result = await authService.refreshTokens({ rawRefreshToken });
 
   res.cookie('refreshToken', result.refreshToken, getRefreshCookieOptions());
@@ -34,7 +34,7 @@ const refresh = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
-  const rawRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken || null;
+  const rawRefreshToken = req.body?.refreshToken || req.cookies?.refreshToken || null;
   await authService.logout({
     userId: req.user._id,
     rawRefreshToken,
@@ -76,4 +76,5 @@ module.exports = {
   me,
   changePassword,
 };
+
 

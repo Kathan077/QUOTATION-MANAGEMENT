@@ -1,0 +1,66 @@
+.fu-task-card {
+  padding: 1.05rem 1.2rem;
+  border-radius: 18px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(248, 250, 252, 0.68) 100%
+  );
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.fu-task-overdue {
+  border-color: rgba(220, 38, 38, 0.28);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(254, 242, 242, 0.72) 100%
+  );
+}
+
+.fu-task-main {
+  flex: 1;
+  min-width: 240px;
+}
+
+.fu-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.fu-task-title {
+  font-weight: 700;
+  font-size: 0.94rem;
+  color: var(--color-text);
+}
+
+.fu-task-meta {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.fu-task-purpose {
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  color: var(--color-text);
+}
+
+.fu-task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}

@@ -1,7 +1,12 @@
 const Customer = require('../models/Customer.model');
+const Lead = require('../models/Lead.model');
 const Quotation = require('../models/Quotation.model');
 const FollowUp = require('../models/FollowUp.model');
-const { ACTIVITY_MODULES, ACTIVITY_ACTIONS } = require('../config/constants');
+const {
+  LEAD_CATEGORIES,
+  ACTIVITY_MODULES,
+  ACTIVITY_ACTIONS,
+} = require('../config/constants');
 const ApiError = require('../utils/ApiError');
 const {
   generateSequenceCode,
@@ -67,7 +72,64 @@ const assertNoDuplicateCustomer = async ({ companyName, mobile, gstin }) => {
 /**
  * Lists customers scoped to the user's permissions with search and filters.
  */
+const syncUnlinkedLeadsToCustomers = async (actorId) => {
+  const unlinkedLeads = await Lead.find({
+    isArchived: false,
+    convertedCustomerId: null,
+  }).limit(50);
+
+  if (!unlinkedLeads.length) return;
+
+  for (const lead of unlinkedLeads) {
+    let customer = await Customer.findOne({ sourceLeadId: lead._id });
+    if (!customer) {
+      const normCompany = normalizeText(lead.companyName);
+      const normMob = normalizeMobile(lead.mobile);
+      if (normCompany && normMob) {
+        const candidates = await Customer.find({
+          isActive: true,
+          companyName: { $regex: `^${escapeRegex(lead.companyName.trim())}$`, $options: 'i' },
+        }).limit(20);
+        customer =
+          candidates.find(
+            (c) => normalizeText(c.companyName) === normCompany && normalizeMobile(c.mobile) === normMob
+          ) || null;
+      }
+    }
+
+    if (!customer) {
+      const customerCode = await generateSequenceCode('CUSTOMER', 'CUST');
+      customer = await Customer.create({
+        customerCode,
+        companyName: lead.companyName,
+        contactPersonName: lead.contactPersonName,
+        mobile: lead.mobile,
+        alternateMobile: lead.alternateMobile || '',
+        email: lead.email || '',
+        address: {
+          line1: lead.address?.line1 || '',
+          line2: '',
+          city: lead.address?.city || '',
+          state: lead.address?.state || '',
+          stateCode: '',
+          pincode: lead.address?.pincode || '',
+          country: lead.address?.country || 'India',
+        },
+        additionalInfo: lead.notes || '',
+        assignedTo: lead.assignedTo || actorId,
+        sourceLeadId: lead._id,
+        createdBy: lead.createdBy || actorId,
+        updatedBy: lead.updatedBy || actorId,
+      });
+    }
+
+    lead.convertedCustomerId = customer._id;
+    await lead.save();
+  }
+};
+
 const listCustomers = async ({ query = {}, user }) => {
+  await syncUnlinkedLeadsToCustomers(user._id);
   const { page, limit, skip, sort } = parsePagination(query, [
     'companyName',
     'contactPersonName',
@@ -147,6 +209,89 @@ const getCustomerById = async ({ customerId, user }) => {
 /**
  * Creates a new customer record with duplicate prevention and audit logging.
  */
+const syncCustomerToLead = async ({ customer, actor }) => {
+  if (!customer) return null;
+
+  const addressPayload = {
+    line1: customer.address?.line1 || '',
+    city: customer.address?.city || '',
+    state: customer.address?.state || '',
+    pincode: customer.address?.pincode || '',
+    country: customer.address?.country || 'India',
+  };
+
+  let lead = null;
+  if (customer.sourceLeadId) {
+    lead = await Lead.findById(customer.sourceLeadId);
+  }
+  if (!lead) {
+    lead = await Lead.findOne({ convertedCustomerId: customer._id });
+  }
+  if (!lead) {
+    const normCompany = normalizeText(customer.companyName);
+    const normMob = normalizeMobile(customer.mobile);
+    if (normCompany && normMob) {
+      const candidates = await Lead.find({
+        isArchived: false,
+        companyName: { $regex: `^${escapeRegex(customer.companyName.trim())}$`, $options: 'i' },
+      }).limit(20);
+      lead =
+        candidates.find(
+          (l) => normalizeText(l.companyName) === normCompany && normalizeMobile(l.mobile) === normMob
+        ) || null;
+    }
+  }
+
+  if (lead) {
+    lead.companyName = customer.companyName;
+    lead.contactPersonName = customer.contactPersonName;
+    lead.mobile = customer.mobile;
+    lead.alternateMobile = customer.alternateMobile || '';
+    lead.email = customer.email || '';
+    mergeSubdocument(lead, 'address', addressPayload);
+    lead.assignedTo = customer.assignedTo || lead.assignedTo;
+    if (!lead.convertedCustomerId) {
+      lead.convertedCustomerId = customer._id;
+    }
+    lead.updatedBy = actor._id;
+    await lead.save();
+  } else {
+    const leadCode = await generateSequenceCode('LEAD', 'LEAD');
+    lead = await Lead.create({
+      leadCode,
+      companyName: customer.companyName,
+      contactPersonName: customer.contactPersonName,
+      mobile: customer.mobile,
+      alternateMobile: customer.alternateMobile || '',
+      email: customer.email || '',
+      address: addressPayload,
+      source: 'Direct Inquiry',
+      category: LEAD_CATEGORIES.NEW,
+      categoryHistory: [
+        {
+          fromCategory: null,
+          toCategory: LEAD_CATEGORIES.NEW,
+          reason: 'Auto-synced from Customer entry',
+          changedBy: actor._id,
+          changedAt: new Date(),
+        },
+      ],
+      assignedTo: customer.assignedTo || actor._id,
+      notes: customer.additionalInfo || '',
+      convertedCustomerId: customer._id,
+      createdBy: customer.createdBy || actor._id,
+      updatedBy: actor._id,
+    });
+  }
+
+  if (!customer.sourceLeadId || String(customer.sourceLeadId) !== String(lead._id)) {
+    customer.sourceLeadId = lead._id;
+    await customer.save();
+  }
+
+  return lead;
+};
+
 const createCustomer = async ({ payload, actor, reqMeta }) => {
   if (!payload.allowDuplicate) {
     await assertNoDuplicateCustomer({
@@ -173,6 +318,8 @@ const createCustomer = async ({ payload, actor, reqMeta }) => {
     createdBy: actor._id,
     updatedBy: actor._id,
   });
+
+  await syncCustomerToLead({ customer, actor });
 
   cacheService.bumpNamespace('dashboard');
 
@@ -216,6 +363,7 @@ const updateCustomer = async ({ customerId, payload, actor, reqMeta }) => {
 
   customer.updatedBy = actor._id;
   await customer.save();
+  await syncCustomerToLead({ customer, actor });
   cacheService.bumpNamespace('dashboard');
 
   await recordActivity({
@@ -242,6 +390,7 @@ const toggleCustomerStatus = async ({ customerId, isActive, actor, reqMeta }) =>
   customer.isActive = isActive;
   customer.updatedBy = actor._id;
   await customer.save();
+  await syncCustomerToLead({ customer, actor });
   cacheService.bumpNamespace('dashboard');
 
   await recordActivity({

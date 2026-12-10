@@ -51,9 +51,12 @@ const imageFileFilter = (_req, file, cb) => {
   return cb(null, true);
 };
 
+const isCloudinaryConfigured = () =>
+  Boolean(env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret);
+
 const createImageUploader = (subdir) =>
   multer({
-    storage: createImageDiskStorage(subdir),
+    storage: isCloudinaryConfigured() ? multer.memoryStorage() : createImageDiskStorage(subdir),
     fileFilter: imageFileFilter,
     limits: {
       fileSize: env.maxUploadSizeMb * 1024 * 1024,
@@ -63,9 +66,35 @@ const createImageUploader = (subdir) =>
 const companyLogoUpload = createImageUploader('company');
 const productImageUpload = createImageUploader('products');
 
+const excelBackupUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    const allowedMimes = [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'application/octet-stream',
+    ];
+    if (ext === '.xlsx' || ext === '.xls' || allowedMimes.includes(file.mimetype)) {
+      return cb(null, true);
+    }
+    return cb(
+      ApiError.badRequest(
+        'Invalid file type. Only Excel (.xlsx) backup files are allowed.',
+        [],
+        'INVALID_FILE_TYPE'
+      )
+    );
+  },
+  limits: {
+    fileSize: 25 * 1024 * 1024,
+  },
+});
+
 module.exports = {
   ALLOWED_IMAGE_MIME_TYPES,
   companyLogoUpload,
   productImageUpload,
+  excelBackupUpload,
 };
 

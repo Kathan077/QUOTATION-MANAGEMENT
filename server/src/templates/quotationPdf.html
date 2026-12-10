@@ -9,120 +9,62 @@
   </head>
   <body>
     <div class="pdf-page">
-      <header class="company-header">
-        <div class="company-brand">
-          {{COMPANY_LOGO_BLOCK}}
-          <div>
-            <div class="company-name">{{COMPANY_NAME}}</div>
-            {{COMPANY_TAGLINE_BLOCK}}
-            <div class="company-contact">
-              {{COMPANY_ADDRESS_BLOCK}}
-              {{COMPANY_CONTACT_BLOCK}}
-              {{COMPANY_TAX_BLOCK}}
-            </div>
-          </div>
-        </div>
-
-        <div class="doc-title-box">
-          <div class="doc-title">QUOTATION</div>
-          {{REVISION_BADGE}}
-        </div>
-      </header>
-
-      <section class="meta-grid">
-        <div class="info-card">
-          <div class="info-card-title">Customer Details</div>
-          <div class="customer-name">{{CUSTOMER_COMPANY}}</div>
-          <div class="customer-line">Attn: {{CUSTOMER_CONTACT}}</div>
+      <section class="letter-top-grid">
+        <div class="customer-block">
+          <div class="customer-company">{{CUSTOMER_COMPANY}}</div>
+          {{CUSTOMER_ADDRESS_BLOCK}}
           {{CUSTOMER_PHONE_LINE}}
-          {{CUSTOMER_EMAIL_LINE}}
-          {{CUSTOMER_ADDRESS_LINE}}
           {{CUSTOMER_GSTIN_LINE}}
         </div>
 
-        <div class="info-card">
-          <div class="info-card-title">Quotation Reference</div>
-          <div class="info-row">
-            <span class="info-label">Quotation No:</span>
-            <span class="info-val"><strong>{{QUOTATION_NUMBER}}</strong></span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Date:</span>
-            <span class="info-val">{{QUOTATION_DATE}}</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Valid Until:</span>
-            <span class="info-val">{{VALIDITY_DATE}}</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Prepared By:</span>
-            <span class="info-val">{{ASSIGNED_TO}}</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Status:</span>
-            <span class="info-val">{{QUOTATION_STATUS}}</span>
-          </div>
+        <div class="ref-block">
+          <div class="ref-row"><strong>Date:</strong> {{QUOTATION_DATE}}</div>
+          <div class="ref-row"><strong>Ref No:</strong> {{QUOTATION_NUMBER}}</div>
+          {{REVISION_LINE}}
+        </div>
+      </section>
+
+      <section class="letter-intro">
+        <div class="intro-line"><strong>Subject:</strong> {{QUOTATION_SUBJECT}}</div>
+        <div class="intro-line"><strong>Kindly Attn:</strong> {{CUSTOMER_CONTACT}}</div>
+        <div class="intro-salutation"><strong>Dear Sir,</strong></div>
+        <div class="intro-opening">
+          Response to your enquiry, we are pleased to submit our offer as follows.
         </div>
       </section>
 
       <table class="items-table">
         <thead>
           <tr>
-            <th class="center" style="width: 32px">#</th>
-            <th>Product Description &amp; Technical Specifications</th>
-            <th class="center" style="width: 58px">Qty</th>
-            <th class="num" style="width: 78px">Unit Rate</th>
-            <th class="num" style="width: 64px">Discount</th>
-            <th class="num" style="width: 68px">GST</th>
-            <th class="num" style="width: 86px">Total</th>
+            <th style="width: 52px">Sr.no</th>
+            <th>Item Description</th>
+            {{IMAGE_HEADER_CELL}}
+            <th style="width: 54px">Qty</th>
+            <th style="width: 116px">Amount</th>
           </tr>
         </thead>
         <tbody>
           {{ITEMS_ROWS}}
+          <tr class="total-row">
+            <td></td>
+            <td class="total-label-cell">TOTAL</td>
+            {{IMAGE_TOTAL_CELL}}
+            <td></td>
+            <td class="total-amount-cell">
+              <span class="total-highlight">{{ITEMS_TOTAL_DISPLAY}}</span>
+            </td>
+          </tr>
         </tbody>
       </table>
 
-      <section class="summary-section">
-        <div class="words-and-bank">
-          <div class="words-box">
-            <div class="words-label">Amount in Words</div>
-            <div class="words-text">{{AMOUNT_IN_WORDS}}</div>
-          </div>
-          {{BANK_DETAILS_BLOCK}}
-        </div>
-
-        <table class="totals-table">
-          <tbody>
-            <tr>
-              <td>Subtotal</td>
-              <td class="val">{{SUBTOTAL}}</td>
-            </tr>
-            {{OVERALL_DISCOUNT_ROW}}
-            {{ADDITIONAL_CHARGES_ROWS}}
-            <tr>
-              <td>Taxable Value</td>
-              <td class="val">{{TAXABLE_AMOUNT}}</td>
-            </tr>
-            {{TAX_BREAKUP_ROWS}}
-            {{ROUND_OFF_ROW}}
-            <tr class="grand-total">
-              <td>Grand Total</td>
-              <td class="val">{{GRAND_TOTAL}}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+      {{TAX_AND_CHARGES_BLOCK}}
 
       {{TERMS_SECTION}}
 
-      <footer class="signature-row">
-        <div class="footer-note">{{FOOTER_NOTE}}</div>
-        <div class="signatory-box">
-          <div class="signatory-for">For {{COMPANY_NAME}}</div>
-          <div class="signatory-line">Authorized Signatory</div>
-        </div>
-      </footer>
+      <div class="regards-block">
+        <div class="regards-label">Regards,</div>
+        <div class="regards-name">{{SIGNATORY_NAME}}</div>
+      </div>
     </div>
   </body>
 </html>
-

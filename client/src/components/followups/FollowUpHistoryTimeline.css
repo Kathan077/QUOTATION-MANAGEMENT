@@ -1,0 +1,12 @@
+.fu-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.fu-history-item {
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}

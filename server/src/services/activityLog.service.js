@@ -1,5 +1,6 @@
 const ActivityLog = require('../models/ActivityLog.model');
 const logger = require('../config/logger');
+const { startOfDay, endOfDay } = require('../utils/dateHelper');
 const { parsePagination, buildPaginationMeta, escapeRegex } = require('../utils/pagination');
 
 /**
@@ -58,6 +59,11 @@ const listActivityLogs = async (query = {}) => {
   if (query.action) filter.action = query.action;
   if (query.actorId) filter.actorId = query.actorId;
   if (query.entityId) filter.entityId = query.entityId;
+  if (query.fromDate || query.toDate) {
+    filter.createdAt = {};
+    if (query.fromDate) filter.createdAt.$gte = startOfDay(query.fromDate);
+    if (query.toDate) filter.createdAt.$lte = endOfDay(query.toDate);
+  }
   if (query.search) {
     const regex = { $regex: escapeRegex(query.search.trim()), $options: 'i' };
     filter.$or = [

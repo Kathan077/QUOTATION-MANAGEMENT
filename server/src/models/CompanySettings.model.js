@@ -105,7 +105,7 @@ const companySettingsSchema = new mongoose.Schema(
         type: String,
         trim: true,
         default:
-          '1. Prices are quoted in INR and GST will be charged as applicable.\n2. Freight, packing & forwarding charges extra unless specified.\n3. Order once placed cannot be cancelled.',
+          '1. Taxes: 18% GST Extra.\n2. Warranty: 1 Year against manufacturing defect.\n3. Validity: 30 days from quotation date.\n4. Transportation: At actual.',
       },
       footerNote: {
         type: String,

@@ -1,0 +1,21 @@
+.qtn-rev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.qtn-rev-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.qtn-rev-current {
+  border-color: var(--color-brand-accent);
+  background-color: rgba(245, 166, 35, 0.08);
+}

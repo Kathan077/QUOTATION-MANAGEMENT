@@ -27,6 +27,7 @@ const listFollowUpsSchema = {
     customerId: objectIdSchema('customer ID').allow(''),
     quotationId: objectIdSchema('quotation ID').allow(''),
     leadId: objectIdSchema('lead ID').allow(''),
+    followUpType: Joi.string().valid('Quotation', 'General', ''),
     bucket: Joi.string().valid('today', 'upcoming', 'pending', 'overdue', 'completed', ''),
     sortBy: Joi.string().valid('scheduledDate', 'createdAt', 'completedAt', 'priority'),
   }),
@@ -35,7 +36,8 @@ const listFollowUpsSchema = {
 const scheduleFollowUpSchema = {
   body: Joi.object({
     customerId: objectIdSchema('customer ID').required(),
-    quotationId: objectIdSchema('quotation ID').required(),
+    quotationId: objectIdSchema('quotation ID').allow(null, '').optional(),
+    followUpType: Joi.string().valid('Quotation', 'General').optional(),
     leadId: objectIdSchema('lead ID').allow(null, ''),
     assignedTo: objectIdSchema('assignedTo user ID').allow(null, ''),
     scheduledDate: Joi.date().iso().required(),
@@ -56,6 +58,7 @@ const recordFollowUpActivitySchema = {
     discussionDetails: Joi.string().trim().max(3000).allow(''),
     currentQuotationStatus: Joi.string().valid(...QUOTATION_STATUS_LIST).optional(),
     quotationStatusRemarks: Joi.string().trim().max(500).allow(''),
+    followUpStatus: Joi.string().valid(...FOLLOW_UP_STATUS_LIST).optional(),
     nextFollowUpDate: Joi.date().iso().allow(null).optional(),
     nextFollowUpPurpose: Joi.string().trim().max(300).allow(''),
     nextFollowUpPriority: Joi.string().valid(...FOLLOW_UP_PRIORITY_LIST).optional(),

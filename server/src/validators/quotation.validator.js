@@ -44,6 +44,7 @@ const quotationLineItemSchema = Joi.object({
     otherwise: Joi.required(),
   }),
   productCode: Joi.string().trim().max(60).allow(''),
+  make: Joi.string().trim().max(120).allow(''),
   hsnCode: Joi.string().trim().max(20).allow(''),
   description: Joi.string().trim().max(4000).allow(''),
   includeImage: Joi.boolean().default(false),
@@ -67,6 +68,7 @@ const additionalChargeSchema = Joi.object({
 
 const quotationBodyFields = {
   leadId: objectIdSchema('lead ID').allow(null, ''),
+  subject: Joi.string().trim().max(300).allow(''),
   quotationDate: Joi.date().iso().optional(),
   validityDate: Joi.date()
     .iso()

@@ -30,17 +30,69 @@ const cacheService = require('./cache.service');
 
 const OWNER_FIELDS = ['assignedTo', 'createdBy'];
 
-const ACTIVE_FOLLOWUP_STATUSES = [FOLLOW_UP_STATUSES.PENDING, FOLLOW_UP_STATUSES.OVERDUE];
+const ACTIVE_FOLLOWUP_STATUSES = [
+  FOLLOW_UP_STATUSES.PENDING,
+  FOLLOW_UP_STATUSES.OVERDUE,
+  FOLLOW_UP_STATUSES.NEED_TO_SEND_QUOTATION,
+  FOLLOW_UP_STATUSES.NEGOTIATION,
+  FOLLOW_UP_STATUSES.ON_HOLD,
+];
+
+const CLOSED_FOLLOWUP_STATUSES = [
+  FOLLOW_UP_STATUSES.COMPLETED,
+  FOLLOW_UP_STATUSES.QUOTATION_SENT,
+  FOLLOW_UP_STATUSES.WON,
+  FOLLOW_UP_STATUSES.LOST,
+];
+
+const buildCompletedFollowUpMatch = async (scopedBase) => {
+  const customersWithQuoteFollowUp = await FollowUp.distinct('customerId', {
+    ...scopedBase,
+    quotationId: { $ne: null },
+  });
+
+  if (!customersWithQuoteFollowUp.length) {
+    return { status: { $in: CLOSED_FOLLOWUP_STATUSES } };
+  }
+
+  return {
+    status: { $in: CLOSED_FOLLOWUP_STATUSES },
+    $nor: [
+      {
+        customerId: { $in: customersWithQuoteFollowUp },
+        quotationId: null,
+        status: FOLLOW_UP_STATUSES.QUOTATION_SENT,
+      },
+    ],
+  };
+};
+
+const resolveRecordedFollowUpStatus = ({ followUpStatus, currentQuotationStatus, currentStatus }) => {
+  if (followUpStatus) return followUpStatus;
+  if (currentQuotationStatus === 'Under Negotiation') return FOLLOW_UP_STATUSES.NEGOTIATION;
+  if (currentQuotationStatus === 'On Hold') return FOLLOW_UP_STATUSES.ON_HOLD;
+  if (currentQuotationStatus === 'Lost') return FOLLOW_UP_STATUSES.LOST;
+  if (currentQuotationStatus === 'Won') return FOLLOW_UP_STATUSES.WON;
+  return currentStatus === FOLLOW_UP_STATUSES.OVERDUE
+    ? FOLLOW_UP_STATUSES.PENDING
+    : currentStatus || FOLLOW_UP_STATUSES.PENDING;
+};
 
 const toDayStamp = (date = new Date()) => new Date(date).toISOString().slice(0, 10);
 
-const assertNoDuplicateActiveFollowUp = async ({ quotationId, scheduledDate, purpose }) => {
+const assertNoDuplicateActiveFollowUp = async ({
+  customerId,
+  quotationId,
+  scheduledDate,
+  purpose,
+}) => {
   const dayStart = startOfDay(scheduledDate);
   const dayEnd = endOfDay(scheduledDate);
   const normPurpose = normalizeText(purpose);
 
   const sameDayActive = await FollowUp.find({
-    quotationId,
+    customerId,
+    quotationId: quotationId || null,
     status: { $in: ACTIVE_FOLLOWUP_STATUSES },
     scheduledDate: { $gte: dayStart, $lte: dayEnd },
   })
@@ -50,7 +102,9 @@ const assertNoDuplicateActiveFollowUp = async ({ quotationId, scheduledDate, pur
   const duplicate = sameDayActive.find((item) => normalizeText(item.purpose) === normPurpose);
   if (duplicate) {
     throw ApiError.conflict(
-      'An identical active follow-up is already scheduled for this quotation on the same date',
+      quotationId
+        ? 'An identical active follow-up is already scheduled for this quotation on the same date'
+        : 'An identical active follow-up is already scheduled for this customer on the same date',
       'FOLLOWUP_ALREADY_SCHEDULED'
     );
   }
@@ -142,19 +196,27 @@ const listFollowUps = async ({ query = {}, user }) => {
   if (query.customerId) baseFilter.customerId = query.customerId;
   if (query.quotationId) baseFilter.quotationId = query.quotationId;
   if (query.leadId) baseFilter.leadId = query.leadId;
+  if (query.followUpType === 'Quotation') {
+    baseFilter.quotationId = { $ne: null };
+  } else if (query.followUpType === 'General') {
+    baseFilter.quotationId = null;
+  }
 
+  let completedMatch = null;
   if (query.bucket === 'today') {
     baseFilter.status = { $in: ACTIVE_FOLLOWUP_STATUSES };
     baseFilter.scheduledDate = { $gte: todayStart, $lte: todayEnd };
   } else if (query.bucket === 'upcoming') {
-    baseFilter.status = FOLLOW_UP_STATUSES.PENDING;
+    baseFilter.status = { $in: ACTIVE_FOLLOWUP_STATUSES };
     baseFilter.scheduledDate = { $gt: todayEnd };
   } else if (query.bucket === 'pending') {
     baseFilter.status = { $in: ACTIVE_FOLLOWUP_STATUSES };
   } else if (query.bucket === 'overdue') {
     Object.assign(baseFilter, buildOverdueFollowUpFilter(todayStart));
   } else if (query.bucket === 'completed') {
-    baseFilter.status = FOLLOW_UP_STATUSES.COMPLETED;
+    completedMatch = await buildCompletedFollowUpMatch(
+      buildScopedFilter(user, 'followUps', baseFilter, OWNER_FIELDS)
+    );
   }
 
   if (query.fromDate || query.toDate) {
@@ -194,7 +256,8 @@ const listFollowUps = async ({ query = {}, user }) => {
     }
   }
 
-  const scopedFilter = buildScopedFilter(user, 'followUps', baseFilter, OWNER_FIELDS);
+  const baseScoped = buildScopedFilter(user, 'followUps', baseFilter, OWNER_FIELDS);
+  const scopedFilter = completedMatch ? mergeFilters(baseScoped, completedMatch) : baseScoped;
 
   const [items, total] = await Promise.all([
     FollowUp.find(scopedFilter)
@@ -232,6 +295,7 @@ const getFollowUpDashboard = async ({ query = {}, user }) => {
   const scopedBase = buildScopedFilter(user, 'followUps', baseFilter, OWNER_FIELDS);
   const combine = (extra) => mergeFilters(scopedBase, extra);
   const overdueMatch = buildOverdueFollowUpFilter(todayStart);
+  const completedMatch = await buildCompletedFollowUpMatch(scopedBase);
 
   const populateQuery = (q) =>
     q
@@ -255,7 +319,7 @@ const getFollowUpDashboard = async ({ query = {}, user }) => {
     populateQuery(
       FollowUp.find(
         combine({
-          status: FOLLOW_UP_STATUSES.PENDING,
+          status: { $in: ACTIVE_FOLLOWUP_STATUSES },
           scheduledDate: { $gt: todayEnd, $lte: upcomingHorizon },
         })
       )
@@ -264,8 +328,8 @@ const getFollowUpDashboard = async ({ query = {}, user }) => {
     ),
     populateQuery(FollowUp.find(combine(overdueMatch)).sort({ scheduledDate: 1 }).limit(25)),
     populateQuery(
-      FollowUp.find(combine({ status: FOLLOW_UP_STATUSES.COMPLETED }))
-        .sort({ completedAt: -1 })
+      FollowUp.find(combine(completedMatch))
+        .sort({ completedAt: -1, updatedAt: -1 })
         .limit(15)
     ),
     Promise.all([
@@ -277,13 +341,13 @@ const getFollowUpDashboard = async ({ query = {}, user }) => {
       ),
       FollowUp.countDocuments(
         combine({
-          status: FOLLOW_UP_STATUSES.PENDING,
+          status: { $in: ACTIVE_FOLLOWUP_STATUSES },
           scheduledDate: { $gt: todayEnd },
         })
       ),
       FollowUp.countDocuments(combine({ status: { $in: ACTIVE_FOLLOWUP_STATUSES } })),
       FollowUp.countDocuments(combine(overdueMatch)),
-      FollowUp.countDocuments(combine({ status: FOLLOW_UP_STATUSES.COMPLETED })),
+      FollowUp.countDocuments(combine(completedMatch)),
     ]),
   ]);
 
@@ -327,40 +391,46 @@ const getFollowUpById = async ({ followUpId, user }) => {
  * Schedules a new follow-up linked to a Customer and Quotation with duplicate & ownership checks.
  */
 const scheduleFollowUp = async ({ payload, actor, reqMeta }) => {
+  const hasQuotation = Boolean(payload.quotationId);
   const [customer, quotation] = await Promise.all([
     Customer.findById(payload.customerId),
-    Quotation.findById(payload.quotationId),
+    hasQuotation ? Quotation.findById(payload.quotationId) : Promise.resolve(null),
   ]);
 
   assertRecordAccess(actor, 'customers', customer, OWNER_FIELDS);
-  assertRecordAccess(actor, 'quotations', quotation, OWNER_FIELDS);
+  if (hasQuotation) {
+    assertRecordAccess(actor, 'quotations', quotation, OWNER_FIELDS);
 
-  if (String(quotation.customerId) !== String(customer._id)) {
-    throw ApiError.badRequest(
-      'Selected quotation does not belong to the selected customer',
-      [],
-      'CUSTOMER_QUOTATION_MISMATCH'
-    );
+    if (String(quotation.customerId) !== String(customer._id)) {
+      throw ApiError.badRequest(
+        'Selected quotation does not belong to the selected customer',
+        [],
+        'CUSTOMER_QUOTATION_MISMATCH'
+      );
+    }
   }
 
   const scheduledDate = new Date(payload.scheduledDate);
   await assertNoDuplicateActiveFollowUp({
-    quotationId: quotation._id,
+    customerId: customer._id,
+    quotationId: quotation?._id || null,
     scheduledDate,
     purpose: payload.purpose,
   });
 
   const assignedToId = await resolveActiveAssignee(
-    payload.assignedTo || quotation.assignedTo,
+    payload.assignedTo || quotation?.assignedTo || customer.assignedTo,
     actor
   );
 
   const isAlreadyPastDue = scheduledDate < startOfDay();
-  const leadId = payload.leadId || quotation.leadId || customer.sourceLeadId || null;
+  const leadId = payload.leadId || quotation?.leadId || customer.sourceLeadId || null;
+  const followUpType = quotation ? 'Quotation' : 'General';
 
   const followUp = await FollowUp.create({
     customerId: customer._id,
-    quotationId: quotation._id,
+    quotationId: quotation?._id || null,
+    followUpType,
     leadId,
     assignedTo: assignedToId,
     createdBy: actor._id,
@@ -373,6 +443,28 @@ const scheduleFollowUp = async ({ payload, actor, reqMeta }) => {
     overdueMarkedAt: isAlreadyPastDue ? new Date() : null,
   });
 
+  if (quotation) {
+    const now = new Date();
+    await FollowUp.updateMany(
+      {
+        customerId: customer._id,
+        quotationId: null,
+        status: FOLLOW_UP_STATUSES.NEED_TO_SEND_QUOTATION,
+      },
+      {
+        $set: {
+          status: FOLLOW_UP_STATUSES.QUOTATION_SENT,
+          isOverdue: false,
+          completedBy: actor._id,
+          completedAt: now,
+          'outcome.quotationNumberSnapshot': quotation.quotationNumber,
+          'outcome.customerResponse': `Quotation ${quotation.quotationNumber} follow-up scheduled`,
+          'outcome.recordedAt': now,
+        },
+      }
+    );
+  }
+
   cacheService.bumpNamespace('dashboard');
 
   await recordActivity({
@@ -380,9 +472,11 @@ const scheduleFollowUp = async ({ payload, actor, reqMeta }) => {
     module: ACTIVITY_MODULES.FOLLOW_UP,
     action: ACTIVITY_ACTIONS.SCHEDULE,
     entityId: followUp._id,
-    entityRef: quotation.quotationNumber,
-    description: `Scheduled follow-up for ${customer.companyName} (${quotation.quotationNumber})`,
-    metadata: { scheduledDate, priority: followUp.priority },
+    entityRef: quotation?.quotationNumber || customer.customerCode || '',
+    description: quotation
+      ? `Scheduled quotation follow-up for ${customer.companyName} (${quotation.quotationNumber})`
+      : `Scheduled follow-up for ${customer.companyName}`,
+    metadata: { scheduledDate, priority: followUp.priority, followUpType },
     reqMeta,
   });
 
@@ -413,16 +507,21 @@ const recordFollowUpActivity = async ({ followUpId, payload, actor, reqMeta }) =
     const queryOpts = session ? { session } : {};
     const now = new Date();
     const actualFollowUpDate = payload.followUpDate ? new Date(payload.followUpDate) : now;
+    const nextStatus = resolveRecordedFollowUpStatus({
+      followUpStatus: payload.followUpStatus,
+      currentQuotationStatus: payload.currentQuotationStatus,
+      currentStatus: initialFollowUp.status,
+    });
+    const isCompletedManually = nextStatus === FOLLOW_UP_STATUSES.COMPLETED;
 
-    // Atomically lock/claim the active follow-up so concurrent submissions cannot double-complete or double-chain
+    // Atomically lock/update the active follow-up so concurrent submissions cannot double-chain
     const lockedFollowUp = await FollowUp.findOneAndUpdate(
       { _id: initialFollowUp._id, status: { $in: ACTIVE_FOLLOWUP_STATUSES } },
       {
         $set: {
-          status: FOLLOW_UP_STATUSES.COMPLETED,
+          status: nextStatus,
           isOverdue: false,
-          completedBy: actor._id,
-          completedAt: now,
+          ...(isCompletedManually ? { completedBy: actor._id, completedAt: now } : {}),
         },
       },
       { new: true, ...queryOpts }
@@ -438,7 +537,9 @@ const recordFollowUpActivity = async ({ followUpId, payload, actor, reqMeta }) =
 
     const [customer, quotation] = await Promise.all([
       Customer.findById(lockedFollowUp.customerId, null, queryOpts),
-      Quotation.findById(lockedFollowUp.quotationId, null, queryOpts),
+      lockedFollowUp.quotationId
+        ? Quotation.findById(lockedFollowUp.quotationId, null, queryOpts)
+        : Promise.resolve(null),
     ]);
 
     let recordedQuotationStatus = quotation?.status || null;
@@ -461,6 +562,34 @@ const recordFollowUpActivity = async ({ followUpId, payload, actor, reqMeta }) =
       quotation.updatedBy = actor._id;
       await quotation.save(queryOpts);
       recordedQuotationStatus = quotation.status;
+
+      if (['Sent', 'Follow-up Pending', 'Under Negotiation', 'Revised', 'Won', 'Lost'].includes(quotation.status)) {
+        const closedQuoteReqStatus =
+          quotation.status === 'Won'
+            ? FOLLOW_UP_STATUSES.WON
+            : quotation.status === 'Lost'
+            ? FOLLOW_UP_STATUSES.LOST
+            : FOLLOW_UP_STATUSES.QUOTATION_SENT;
+        await FollowUp.updateMany(
+          {
+            customerId: quotation.customerId,
+            quotationId: null,
+            status: FOLLOW_UP_STATUSES.NEED_TO_SEND_QUOTATION,
+          },
+          {
+            $set: {
+              status: closedQuoteReqStatus,
+              isOverdue: false,
+              completedBy: actor._id,
+              completedAt: now,
+              'outcome.quotationNumberSnapshot': quotation.quotationNumber,
+              'outcome.customerResponse': `Quotation ${quotation.quotationNumber} (${quotation.status})`,
+              'outcome.recordedAt': now,
+            },
+          },
+          queryOpts
+        );
+      }
 
       auditEvents.push({
         actor,
@@ -506,19 +635,24 @@ const recordFollowUpActivity = async ({ followUpId, payload, actor, reqMeta }) =
     }
 
     let chainedNextFollowUp = null;
-    if (payload.nextFollowUpDate && customer && quotation) {
+    if (payload.nextFollowUpDate && customer) {
       const nextDate = new Date(payload.nextFollowUpDate);
       const nextPastDue = nextDate < startOfDay();
       const createdNextDocs = await FollowUp.create(
         [
           {
             customerId: customer._id,
-            quotationId: quotation._id,
+            quotationId: quotation?._id || null,
+            followUpType: quotation ? 'Quotation' : lockedFollowUp.followUpType || 'General',
             leadId: lockedFollowUp.leadId || null,
             assignedTo: lockedFollowUp.assignedTo,
             createdBy: actor._id,
             scheduledDate: nextDate,
-            purpose: payload.nextFollowUpPurpose || `Follow-up on ${quotation.quotationNumber}`,
+            purpose:
+              payload.nextFollowUpPurpose ||
+              (quotation
+                ? `Follow-up on ${quotation.quotationNumber}`
+                : `Follow-up with ${customer.companyName}`),
             notes: payload.additionalRemarks || '',
             priority: payload.nextFollowUpPriority || lockedFollowUp.priority,
             status: nextPastDue ? FOLLOW_UP_STATUSES.OVERDUE : FOLLOW_UP_STATUSES.PENDING,

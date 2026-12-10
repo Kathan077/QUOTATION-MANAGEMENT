@@ -42,6 +42,79 @@ const notifyLeadAssignee = async ({ lead, assigneeId, actor }) => {
   });
 };
 
+const syncLeadToCustomer = async ({ lead, actor }) => {
+  if (!lead) return null;
+
+  const addressPayload = {
+    line1: lead.address?.line1 || '',
+    line2: '',
+    city: lead.address?.city || '',
+    state: lead.address?.state || '',
+    stateCode: '',
+    pincode: lead.address?.pincode || '',
+    country: lead.address?.country || 'India',
+  };
+
+  let customer = null;
+  if (lead.convertedCustomerId) {
+    customer = await Customer.findById(lead.convertedCustomerId);
+  }
+
+  if (!customer) {
+    customer = await Customer.findOne({ sourceLeadId: lead._id });
+  }
+
+  if (!customer) {
+    const normCompany = normalizeText(lead.companyName);
+    const normMob = normalizeMobile(lead.mobile);
+    if (normCompany && normMob) {
+      const candidates = await Customer.find({
+        isActive: true,
+        companyName: { $regex: `^${escapeRegex(lead.companyName.trim())}$`, $options: 'i' },
+      }).limit(20);
+      customer =
+        candidates.find(
+          (c) => normalizeText(c.companyName) === normCompany && normalizeMobile(c.mobile) === normMob
+        ) || null;
+    }
+  }
+
+  if (customer) {
+    customer.companyName = lead.companyName;
+    customer.contactPersonName = lead.contactPersonName;
+    customer.mobile = lead.mobile;
+    customer.alternateMobile = lead.alternateMobile || '';
+    customer.email = lead.email || '';
+    mergeSubdocument(customer, 'address', addressPayload);
+    customer.assignedTo = lead.assignedTo || customer.assignedTo;
+    customer.updatedBy = actor._id;
+    await customer.save();
+  } else {
+    const customerCode = await generateSequenceCode('CUSTOMER', 'CUST');
+    customer = await Customer.create({
+      customerCode,
+      companyName: lead.companyName,
+      contactPersonName: lead.contactPersonName,
+      mobile: lead.mobile,
+      alternateMobile: lead.alternateMobile || '',
+      email: lead.email || '',
+      address: addressPayload,
+      additionalInfo: lead.notes || '',
+      assignedTo: lead.assignedTo || actor._id,
+      sourceLeadId: lead._id,
+      createdBy: lead.createdBy || actor._id,
+      updatedBy: actor._id,
+    });
+  }
+
+  if (!lead.convertedCustomerId || String(lead.convertedCustomerId) !== String(customer._id)) {
+    lead.convertedCustomerId = customer._id;
+    await lead.save();
+  }
+
+  return customer;
+};
+
 const assertNoDuplicateActiveLead = async ({ companyName, mobile }) => {
   const normCompany = normalizeText(companyName);
   const normMob = normalizeMobile(mobile);
@@ -216,6 +289,8 @@ const createLead = async ({ payload, actor, reqMeta }) => {
     updatedBy: actor._id,
   });
 
+  await syncLeadToCustomer({ lead, actor });
+
   cacheService.bumpNamespace('dashboard');
   await notifyLeadAssignee({ lead, assigneeId: assignedToId, actor });
 
@@ -268,6 +343,7 @@ const updateLead = async ({ leadId, payload, actor, reqMeta }) => {
 
   lead.updatedBy = actor._id;
   await lead.save();
+  await syncLeadToCustomer({ lead, actor });
   cacheService.bumpNamespace('dashboard');
 
   await recordActivity({
@@ -297,6 +373,7 @@ const assignLead = async ({ leadId, assignedTo, actor, reqMeta }) => {
   lead.assignedTo = targetUserId;
   lead.updatedBy = actor._id;
   await lead.save();
+  await syncLeadToCustomer({ lead, actor });
   cacheService.bumpNamespace('dashboard');
 
   if (changed) {
@@ -364,7 +441,7 @@ const convertLeadToCustomer = async ({ leadId, payload = {}, actor, reqMeta }) =
   const existingLead = await Lead.findById(leadId);
   assertRecordAccess(actor, 'leads', existingLead, OWNER_FIELDS);
 
-  if (existingLead.convertedCustomerId) {
+  if (existingLead.category === LEAD_CATEGORIES.CONVERTED) {
     throw ApiError.conflict(
       'This lead has already been converted to a customer',
       'LEAD_ALREADY_CONVERTED'
@@ -376,7 +453,7 @@ const convertLeadToCustomer = async ({ leadId, payload = {}, actor, reqMeta }) =
     : existingLead.assignedTo || actor._id;
 
   const { convertedLead, createdCustomer } = await withTransaction(async (session) => {
-    const customerCode = await generateSequenceCode('CUSTOMER', 'CUST', 4, session);
+    const queryOpts = session ? { session } : {};
     const now = new Date();
 
     const mergedAddress = {
@@ -390,41 +467,63 @@ const convertLeadToCustomer = async ({ leadId, payload = {}, actor, reqMeta }) =
       ...(payload.address || {}),
     };
 
-    let createdCust;
-    try {
-      const createdDocs = await Customer.create(
-        [
-          {
-            customerCode,
-            companyName: existingLead.companyName,
-            contactPersonName: existingLead.contactPersonName,
-            mobile: existingLead.mobile,
-            alternateMobile: existingLead.alternateMobile || '',
-            email: existingLead.email || '',
-            address: mergedAddress,
-            businessDetails: payload.businessDetails || {},
-            additionalInfo: payload.additionalInfo || existingLead.notes || '',
-            assignedTo: assignedToId,
-            sourceLeadId: existingLead._id,
-            createdBy: actor._id,
-            updatedBy: actor._id,
-          },
-        ],
-        session ? { session } : {}
-      );
-      createdCust = createdDocs[0];
-    } catch (error) {
-      if (error.code === 11000) {
-        throw ApiError.conflict(
-          'This lead has already been converted to a customer',
-          'LEAD_ALREADY_CONVERTED'
-        );
+    let createdCust = existingLead.convertedCustomerId
+      ? await Customer.findById(existingLead.convertedCustomerId, null, queryOpts)
+      : null;
+
+    if (createdCust) {
+      createdCust.companyName = existingLead.companyName;
+      createdCust.contactPersonName = existingLead.contactPersonName;
+      createdCust.mobile = existingLead.mobile;
+      createdCust.alternateMobile = existingLead.alternateMobile || '';
+      createdCust.email = existingLead.email || '';
+      mergeSubdocument(createdCust, 'address', mergedAddress);
+      if (payload.businessDetails) {
+        mergeSubdocument(createdCust, 'businessDetails', payload.businessDetails);
       }
-      throw error;
+      if (payload.additionalInfo) {
+        createdCust.additionalInfo = payload.additionalInfo;
+      }
+      createdCust.assignedTo = assignedToId;
+      createdCust.updatedBy = actor._id;
+      await createdCust.save(queryOpts);
+    } else {
+      const customerCode = await generateSequenceCode('CUSTOMER', 'CUST', 4, session);
+      try {
+        const createdDocs = await Customer.create(
+          [
+            {
+              customerCode,
+              companyName: existingLead.companyName,
+              contactPersonName: existingLead.contactPersonName,
+              mobile: existingLead.mobile,
+              alternateMobile: existingLead.alternateMobile || '',
+              email: existingLead.email || '',
+              address: mergedAddress,
+              businessDetails: payload.businessDetails || {},
+              additionalInfo: payload.additionalInfo || existingLead.notes || '',
+              assignedTo: assignedToId,
+              sourceLeadId: existingLead._id,
+              createdBy: actor._id,
+              updatedBy: actor._id,
+            },
+          ],
+          queryOpts
+        );
+        createdCust = createdDocs[0];
+      } catch (error) {
+        if (error.code === 11000) {
+          throw ApiError.conflict(
+            'This lead has already been converted to a customer',
+            'LEAD_ALREADY_CONVERTED'
+          );
+        }
+        throw error;
+      }
     }
 
     const updatedLead = await Lead.findOneAndUpdate(
-      { _id: existingLead._id, convertedCustomerId: null },
+      { _id: existingLead._id, category: { $ne: LEAD_CATEGORIES.CONVERTED } },
       {
         $set: {
           category: LEAD_CATEGORIES.CONVERTED,

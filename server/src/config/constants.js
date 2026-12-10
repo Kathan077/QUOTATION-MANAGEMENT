@@ -37,6 +37,12 @@ const TERMINAL_QUOTATION_STATUSES = Object.freeze([
 
 const FOLLOW_UP_STATUSES = Object.freeze({
   PENDING: 'Pending',
+  NEED_TO_SEND_QUOTATION: 'Need to Send Quotation',
+  QUOTATION_SENT: 'Quotation Sent',
+  NEGOTIATION: 'Negotiation',
+  ON_HOLD: 'On Hold',
+  WON: 'Won',
+  LOST: 'Lost',
   COMPLETED: 'Completed',
   OVERDUE: 'Overdue',
   RESCHEDULED: 'Rescheduled',

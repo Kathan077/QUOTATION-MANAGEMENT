@@ -3,7 +3,7 @@ const { ACTIVITY_MODULES, ACTIVITY_ACTIONS } = require('../config/constants');
 const { seedCompanySettings } = require('../seeders/settingsSeeder');
 const ApiError = require('../utils/ApiError');
 const { assignDefinedFields, mergeSubdocument } = require('../utils/dbHelper');
-const { extractFileMetadata, removeStoredFile } = require('./storage.service');
+const { uploadFile, removeStoredFile } = require('./storage.service');
 const { recordActivity } = require('./activityLog.service');
 const cacheService = require('./cache.service');
 
@@ -86,7 +86,7 @@ const updateCompanyLogo = async ({ file, actor, reqMeta }) => {
 
   const settings = await getOrInitSettingsDoc();
   const previousLogoUrl = settings.logoUrl;
-  const uploadedMeta = extractFileMetadata('company', file);
+  const uploadedMeta = await uploadFile('company', file);
 
   settings.logoUrl = uploadedMeta.url;
   settings.updatedBy = actor._id;

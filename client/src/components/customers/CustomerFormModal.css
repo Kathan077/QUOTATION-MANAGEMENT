@@ -1,0 +1,35 @@
+.customer-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.customer-form-full {
+  grid-column: 1 / -1;
+}
+
+.customer-form-section {
+  margin: 0.75rem 0 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.customer-form-section:first-child {
+  margin-top: 0;
+}
+
+.customer-form-actions {
+  margin-top: 1.25rem;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .customer-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

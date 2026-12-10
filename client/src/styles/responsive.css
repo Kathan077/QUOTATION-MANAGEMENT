@@ -1,0 +1,11 @@
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 240px;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

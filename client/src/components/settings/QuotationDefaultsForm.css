@@ -1,0 +1,17 @@
+.settings-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.settings-checkbox-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-brand-accent);
+  cursor: pointer;
+}

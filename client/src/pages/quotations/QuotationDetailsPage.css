@@ -1,0 +1,11 @@
+.qtn-details-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .qtn-details-grid {
+    grid-template-columns: 1fr;
+  }
+}

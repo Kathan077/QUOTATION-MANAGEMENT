@@ -3,7 +3,7 @@ const { ACTIVITY_MODULES, ACTIVITY_ACTIONS } = require('../config/constants');
 const ApiError = require('../utils/ApiError');
 const { generateSequenceCode, assignDefinedFields } = require('../utils/dbHelper');
 const { parsePagination, buildPaginationMeta, escapeRegex } = require('../utils/pagination');
-const { extractFileMetadata, removeStoredFile } = require('./storage.service');
+const { uploadFile, removeStoredFile } = require('./storage.service');
 const { recordActivity } = require('./activityLog.service');
 const cacheService = require('./cache.service');
 
@@ -223,8 +223,9 @@ const addProductImages = async ({ productId, files, actor, reqMeta }) => {
 
   const hasPrimary = product.images.some((img) => img.isPrimary);
 
-  files.forEach((file, index) => {
-    const meta = extractFileMetadata('products', file);
+  const uploadedMetas = await Promise.all(files.map((file) => uploadFile('products', file)));
+
+  uploadedMetas.forEach((meta, index) => {
     product.images.push({
       url: meta.url,
       filename: meta.filename,

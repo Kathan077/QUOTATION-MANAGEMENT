@@ -1,0 +1,36 @@
+.lead-summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lead-summary-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.lead-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+}
+
+.lead-summary-count {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.lead-summary-track {
+  height: 7px;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.lead-summary-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #f5a623 0%, #d98e14 100%);
+}

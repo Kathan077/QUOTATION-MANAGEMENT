@@ -7,6 +7,7 @@ const Counter = require('../models/Counter.model');
 const FollowUp = require('../models/FollowUp.model');
 const {
   QUOTATION_STATUSES,
+  FOLLOW_UP_STATUSES,
   ACTIVITY_MODULES,
   ACTIVITY_ACTIONS,
 } = require('../config/constants');
@@ -22,6 +23,51 @@ const { recordActivity } = require('./activityLog.service');
 const cacheService = require('./cache.service');
 
 const OWNER_FIELDS = ['assignedTo', 'createdBy'];
+
+const QUOTATION_PROGRESSED_STATUSES = [
+  QUOTATION_STATUSES.SENT,
+  QUOTATION_STATUSES.FOLLOW_UP_PENDING,
+  QUOTATION_STATUSES.UNDER_NEGOTIATION,
+  QUOTATION_STATUSES.REVISED,
+  QUOTATION_STATUSES.WON,
+  QUOTATION_STATUSES.LOST,
+];
+
+const syncNormalFollowUpsOnQuotationProgress = async ({ quotation, actor }) => {
+  if (!quotation || !QUOTATION_PROGRESSED_STATUSES.includes(quotation.status)) return;
+  const now = new Date();
+  const targetStatus =
+    quotation.status === QUOTATION_STATUSES.WON
+      ? FOLLOW_UP_STATUSES.WON
+      : quotation.status === QUOTATION_STATUSES.LOST
+      ? FOLLOW_UP_STATUSES.LOST
+      : FOLLOW_UP_STATUSES.QUOTATION_SENT;
+
+  await FollowUp.updateMany(
+    {
+      customerId: quotation.customerId,
+      quotationId: null,
+      status: {
+        $in: [
+          FOLLOW_UP_STATUSES.PENDING,
+          FOLLOW_UP_STATUSES.OVERDUE,
+          FOLLOW_UP_STATUSES.NEED_TO_SEND_QUOTATION,
+        ],
+      },
+    },
+    {
+      $set: {
+        status: targetStatus,
+        isOverdue: false,
+        completedBy: actor._id,
+        completedAt: now,
+        'outcome.quotationNumberSnapshot': quotation.quotationNumber,
+        'outcome.customerResponse': `Quotation ${quotation.quotationNumber} (${quotation.status})`,
+        'outcome.recordedAt': now,
+      },
+    }
+  );
+};
 
 const formatCustomerAddress = (address = {}) => {
   const parts = [
@@ -95,6 +141,7 @@ const resolveQuotationItems = async (rawItems = [], defaultGstRate = 18) => {
       productId: product ? product._id : null,
       productName: raw.productName || product.productName,
       productCode: raw.productCode !== undefined ? raw.productCode : product?.productCode || '',
+      make: raw.make !== undefined ? raw.make : product?.make || '',
       hsnCode: raw.hsnCode !== undefined ? raw.hsnCode : product?.hsnCode || '',
       description: raw.description !== undefined ? raw.description : product?.description || '',
       includeImage,
@@ -277,6 +324,7 @@ const createQuotation = async ({ payload, actor, reqMeta }) => {
     customerSnapshot: buildCustomerSnapshot(customer),
     quotationDate,
     validityDate,
+    subject: payload.subject || '',
     ...calculated,
     paymentTerms:
       payload.paymentTerms !== undefined
@@ -305,6 +353,10 @@ const createQuotation = async ({ payload, actor, reqMeta }) => {
     createdBy: actor._id,
     updatedBy: actor._id,
   });
+
+  if (QUOTATION_PROGRESSED_STATUSES.includes(initialStatus)) {
+    await syncNormalFollowUpsOnQuotationProgress({ quotation, actor });
+  }
 
   cacheService.bumpNamespace('dashboard');
 
@@ -360,6 +412,7 @@ const updateQuotation = async ({ quotationId, payload, actor, reqMeta }) => {
   }
   if (payload.quotationDate !== undefined) quotation.quotationDate = new Date(payload.quotationDate);
   if (payload.validityDate !== undefined) quotation.validityDate = new Date(payload.validityDate);
+  if (payload.subject !== undefined) quotation.subject = payload.subject;
   if (payload.paymentTerms !== undefined) quotation.paymentTerms = payload.paymentTerms;
   if (payload.deliveryTerms !== undefined) quotation.deliveryTerms = payload.deliveryTerms;
   if (payload.termsAndConditions !== undefined) {
@@ -536,6 +589,8 @@ const reviseQuotation = async ({ quotationId, payload, actor, reqMeta }) => {
               : sourceQuotation.customerSnapshot,
             quotationDate,
             validityDate,
+            subject:
+              payload.subject !== undefined ? payload.subject : sourceQuotation.subject || '',
             ...calculated,
             paymentTerms:
               payload.paymentTerms !== undefined
@@ -624,6 +679,36 @@ const updateQuotationStatus = async ({ quotationId, status, remarks, actor, reqM
   });
   quotation.updatedBy = actor._id;
   await quotation.save();
+
+  if (QUOTATION_PROGRESSED_STATUSES.includes(status)) {
+    await syncNormalFollowUpsOnQuotationProgress({ quotation, actor });
+  }
+
+  if (status === QUOTATION_STATUSES.WON || status === QUOTATION_STATUSES.LOST) {
+    const targetFollowUpStatus =
+      status === QUOTATION_STATUSES.WON ? FOLLOW_UP_STATUSES.WON : FOLLOW_UP_STATUSES.LOST;
+    await FollowUp.updateMany(
+      {
+        quotationId: quotation._id,
+        status: {
+          $in: [
+            FOLLOW_UP_STATUSES.PENDING,
+            FOLLOW_UP_STATUSES.OVERDUE,
+            FOLLOW_UP_STATUSES.NEGOTIATION,
+            FOLLOW_UP_STATUSES.ON_HOLD,
+          ],
+        },
+      },
+      {
+        $set: {
+          status: targetFollowUpStatus,
+          isOverdue: false,
+          completedBy: actor._id,
+          completedAt: new Date(),
+        },
+      }
+    );
+  }
 
   cacheService.delPrefix(`pdf:${quotation._id}:`);
   cacheService.bumpNamespace('dashboard');

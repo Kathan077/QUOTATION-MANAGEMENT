@@ -1,0 +1,57 @@
+.lead-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.lead-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 250, 252, 0.64) 100%
+  );
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.lead-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(245, 166, 35, 0.45);
+}
+
+.lead-pill-btn-active {
+  background: linear-gradient(135deg, #16181b 0%, #2b2e33 100%);
+  color: #f5a623;
+  border-color: rgba(245, 166, 35, 0.45);
+}
+
+.lead-pill-count {
+  padding: 0.08rem 0.45rem;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.08);
+  font-size: 0.72rem;
+}
+
+.lead-pill-btn-active .lead-pill-count {
+  background-color: rgba(245, 166, 35, 0.2);
+  color: #fbbf24;
+}
+
+.lead-actions-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}

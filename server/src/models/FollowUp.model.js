@@ -62,7 +62,12 @@ const followUpSchema = new mongoose.Schema(
     quotationId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Quotation',
-      required: [true, 'Quotation is required for scheduling a follow-up'],
+      default: null,
+    },
+    followUpType: {
+      type: String,
+      enum: ['Quotation', 'General'],
+      default: 'General',
     },
     leadId: {
       type: mongoose.Schema.Types.ObjectId,

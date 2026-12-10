@@ -17,6 +17,8 @@ const apiLimiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: env.rateLimit.windowMs,
   max: env.rateLimit.authMaxRequests,
+  skipSuccessfulRequests: true,
+  skip: () => env.nodeEnv === 'development',
   standardHeaders: true,
   legacyHeaders: false,
   message: {

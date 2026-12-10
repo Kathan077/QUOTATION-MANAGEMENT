@@ -1,0 +1,46 @@
+.main-layout {
+  display: flex;
+  min-height: 100vh;
+  background-color: #e9eef5;
+  background-image: radial-gradient(circle at 6% 30%, rgba(245, 166, 35, 0.24), transparent 28%),
+    radial-gradient(circle at 8% 82%, rgba(59, 130, 246, 0.2), transparent 28%),
+    radial-gradient(circle at 86% 18%, rgba(59, 130, 246, 0.14), transparent 38%),
+    radial-gradient(circle at 75% 86%, rgba(16, 185, 129, 0.1), transparent 40%),
+    linear-gradient(rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+.main-layout-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-layout-content {
+  flex: 1;
+  padding: 1.25rem 1.5rem 2rem;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .main-layout-content {
+    padding: 1rem;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(4px);
+    z-index: 35;
+  }
+}

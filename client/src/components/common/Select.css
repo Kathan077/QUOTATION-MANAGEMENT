@@ -1,0 +1,118 @@
+.custom-select-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.82rem;
+  font-size: 0.9rem;
+  text-align: left;
+  background-color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  border-radius: 12px;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.custom-select-trigger:hover:not(:disabled) {
+  background-color: #ffffff;
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+.custom-select-trigger-open,
+.custom-select-trigger:focus {
+  outline: none;
+  background-color: #ffffff;
+  border-color: var(--color-brand-accent);
+  box-shadow: 0 0 0 3px var(--color-brand-accent-soft);
+}
+
+.custom-select-trigger:disabled {
+  background-color: var(--color-surface-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.custom-select-placeholder {
+  color: var(--color-text-muted);
+}
+
+.custom-select-chevron {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.custom-select-chevron-open {
+  transform: rotate(180deg);
+  color: #d98e14;
+}
+
+/* Floating Glass Dropdown Menu */
+.custom-select-menu {
+  position: fixed;
+  z-index: 2000;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 0.4rem;
+  border-radius: 16px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(248, 250, 252, 0.84) 65%,
+    rgba(255, 251, 242, 0.9) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16),
+    0 2px 8px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.custom-select-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.52rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.custom-select-option:hover {
+  background-color: rgba(245, 166, 35, 0.12);
+}
+
+.custom-select-option-selected {
+  background: linear-gradient(
+    135deg,
+    rgba(245, 166, 35, 0.24) 0%,
+    rgba(245, 166, 35, 0.14) 100%
+  );
+  color: #16181b;
+  font-weight: 700;
+}
+
+.custom-select-check {
+  color: #d98e14;
+  flex-shrink: 0;
+}

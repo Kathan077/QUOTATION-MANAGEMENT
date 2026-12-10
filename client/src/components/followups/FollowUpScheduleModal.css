@@ -1,0 +1,15 @@
+.fu-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.fu-modal-full {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .fu-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}

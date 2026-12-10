@@ -39,6 +39,12 @@ const env = Object.freeze({
   logLevel: process.env.LOG_LEVEL || 'info',
   maxUploadSizeMb: parsePositiveInt(process.env.MAX_UPLOAD_FILE_SIZE_MB, 5),
   backupDir: path.resolve(__dirname, '../..', process.env.BACKUP_DIR || './backups'),
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+    apiKey: process.env.CLOUDINARY_API_KEY || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET || '',
+    folderPrefix: process.env.CLOUDINARY_FOLDER_PREFIX || 'mechtech',
+  },
 });
 
 /**
