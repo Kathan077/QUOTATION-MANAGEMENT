@@ -30,7 +30,6 @@
     "multer": "^2.5.0",
     "node-cron": "^3.0.3",
     "puppeteer": "^25.19.0",
-    "sanmora-quotation-management": "file:..",
     "winston": "^3.17.0",
     "xlsx": "^0.18.5"
   },
