@@ -1,0 +1,17 @@
+<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <g fill="#1f242b" stroke="#1f242b" stroke-width="2" stroke-linejoin="round">
+    <polygon points="43,5 57,5 60,18 40,18" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(45 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(90 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(135 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(180 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(225 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(270 50 50)" />
+    <polygon points="43,5 57,5 60,18 40,18" transform="rotate(315 50 50)" />
+    <circle cx="50" cy="50" r="35" stroke="none" />
+  </g>
+  <circle cx="50" cy="50" r="28" fill="#1f242b" stroke="#ffffff" stroke-width="2.5" />
+  <path d="M28,31 L72,31 L74,33.5 L74,37.5 L56,37.5 L56,45.5 L50,51 L44,45.5 L44,37.5 L26,37.5 L26,33.5 Z" fill="#ffa800" />
+  <path d="M26,39.5 L35.5,39.5 L50,53 L64.5,39.5 L74,39.5 L74,69 L71,71 L64.5,71 L64.5,49.5 L50,62.5 L35.5,49.5 L35.5,71 L29,71 L26,69 Z" fill="#ffa800" />
+  <path d="M44,61 L50,66.5 L56,61 L56,71 L44,71 Z" fill="#ffa800" />
+</svg>
