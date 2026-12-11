@@ -150,7 +150,12 @@ describe('Hardening Integration: Duplicate Guards, Idempotency, Transactions, Ca
         { customerId: { $in: createdCustomerIds } },
       ],
     });
-    await Lead.deleteMany({ _id: { $in: createdLeadIds } });
+    await Lead.deleteMany({
+      $or: [
+        { _id: { $in: createdLeadIds } },
+        { convertedCustomerId: { $in: createdCustomerIds } },
+      ],
+    });
     await Product.deleteMany({ _id: { $in: createdProductIds } });
     await Customer.deleteMany({ _id: { $in: createdCustomerIds } });
     await ActivityLog.deleteMany({
@@ -186,6 +191,21 @@ describe('Hardening Integration: Duplicate Guards, Idempotency, Transactions, Ca
     const dbTest = await apiRequest('/health/db-test');
     assert.equal(dbTest.status, 200);
     assert.equal(typeof dbTest.json.data.cache.entries, 'number');
+
+    const vercelCors = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://quotation-management-wheat.vercel.app',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type,Authorization,Idempotency-Key',
+      },
+    });
+    assert.equal(vercelCors.status, 204);
+    assert.equal(
+      vercelCors.headers.get('access-control-allow-origin'),
+      'https://quotation-management-wheat.vercel.app'
+    );
+    assert.equal(vercelCors.headers.get('access-control-allow-credentials'), 'true');
   });
 
   it('caches reference data (settings, categories, assignable users, dashboard) and invalidates on writes', async () => {

@@ -233,6 +233,7 @@ const syncCustomerToLead = async ({ customer, actor }) => {
     if (normCompany && normMob) {
       const candidates = await Lead.find({
         isArchived: false,
+        convertedCustomerId: null,
         companyName: { $regex: `^${escapeRegex(customer.companyName.trim())}$`, $options: 'i' },
       }).limit(20);
       lead =

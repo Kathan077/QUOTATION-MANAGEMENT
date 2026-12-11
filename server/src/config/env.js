@@ -8,14 +8,28 @@ const parsePositiveInt = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const parseAllowedOrigins = (raw = '') =>
+  String(raw || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+const isHostedRender = process.env.RENDER === 'true' || Boolean(process.env.RENDER_EXTERNAL_URL);
+const clientUrls = parseAllowedOrigins(process.env.CLIENT_URL || 'http://localhost:5173');
+
 const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
+  isCrossSiteHttps: process.env.NODE_ENV === 'production' || isHostedRender,
   isTest: process.env.NODE_ENV === 'test',
   port: parsePositiveInt(process.env.PORT, 5000),
   apiPrefix: process.env.API_PREFIX || '/api/v1',
   mongoUri: process.env.MONGO_URI || '',
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  clientUrl: clientUrls[0] || 'http://localhost:5173',
+  clientUrls,
+  allowedOriginPatterns: Object.freeze([
+    /^https:\/\/quotation-management(-[a-z0-9-]+)?\.vercel\.app$/,
+  ]),
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET || '',
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',

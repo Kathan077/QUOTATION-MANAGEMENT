@@ -18,6 +18,8 @@ server/.env.*
 dist/
 build/
 client/dist/
+.cache/
+server/.cache/
 
 # Logs
 logs/

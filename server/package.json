@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
+    "postinstall": "node -e \"if (process.env.RENDER || process.env.CI) { require('child_process').execSync('npx puppeteer browsers install chrome', { stdio: 'inherit' }); }\"",
+    "render:build": "npm install && npx puppeteer browsers install chrome",
     "seed": "node src/seeders/adminSeeder.js && node src/seeders/settingsSeeder.js",
     "seed:settings": "node src/seeders/settingsSeeder.js",
     "seed:sample": "node src/seeders/devSampleSeeder.js",

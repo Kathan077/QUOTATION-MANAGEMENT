@@ -92,7 +92,14 @@ axiosInstance.interceptors.response.use(
   }
 );
 
-export const getApiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') =>
-  error?.response?.data?.message || error?.message || fallback;
+export const getApiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
+  if (error?.response?.data?.message) {
+    return error.response.data.message;
+  }
+  if (!error?.response && (error?.code === 'ERR_NETWORK' || error?.message === 'Network Error')) {
+    return 'Unable to reach the API server. If hosted on Render Free tier, it may be waking up—please wait a few seconds and retry.';
+  }
+  return error?.message || fallback;
+};
 
 export default axiosInstance;

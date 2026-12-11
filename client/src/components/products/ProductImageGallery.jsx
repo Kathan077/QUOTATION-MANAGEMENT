@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { Star, Trash2, Upload } from 'lucide-react';
+import { resolveAssetUrl } from '../../config/env';
 import Button from '../common/Button';
 import Card from '../common/Card';
 import StatusBadge from '../common/StatusBadge';
@@ -59,7 +60,7 @@ export function ProductImageGallery({
           {images.map((img) => (
             <div key={img._id} className="product-gallery-card">
               <div className="product-gallery-img-wrap">
-                <img src={img.url} alt={img.originalName || 'Product'} />
+                <img src={resolveAssetUrl(img.url)} alt={img.originalName || 'Product'} />
               </div>
               <div className="product-gallery-actions">
                 {img.isPrimary ? (

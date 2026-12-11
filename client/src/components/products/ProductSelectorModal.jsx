@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Package, Plus } from 'lucide-react';
 import { productApi } from '../../api/productApi';
+import { resolveAssetUrl } from '../../config/env';
 import { useDebounce } from '../../hooks/useDebounce';
 import { formatCurrency } from '../../utils/formatCurrency';
 import Button from '../common/Button';
@@ -28,7 +29,7 @@ export function ProductSelectorModal({ isOpen, onClose, onSelect }) {
   const getPrimaryThumb = (prod) => {
     const imgs = prod.images || [];
     const primary = imgs.find((i) => i.isPrimary) || imgs[0];
-    return primary?.url || '';
+    return resolveAssetUrl(primary?.url || '');
   };
 
   return (

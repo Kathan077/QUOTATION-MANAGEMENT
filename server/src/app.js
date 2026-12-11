@@ -24,13 +24,29 @@ app.use(
   })
 );
 
-// CORS policy restricted to configured client origin
+const isOriginAllowed = (origin) => {
+  if (!origin) return true;
+  const normalized = String(origin).trim().replace(/\/+$/, '');
+  if (env.clientUrls.includes('*') || env.clientUrls.includes(normalized)) {
+    return true;
+  }
+  return env.allowedOriginPatterns.some((pattern) => pattern.test(normalized));
+};
+
+// CORS policy allowing configured client origins and project Vercel deployments
 app.use(
   cors({
-    origin: env.clientUrl,
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      logger.warn('CORS blocked origin', { origin });
+      return callback(new Error(`Origin ${origin} not allowed by CORS policy`));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Requested-With'],
+    exposedHeaders: ['Content-Disposition', 'X-Idempotent-Replay'],
   })
 );
 
