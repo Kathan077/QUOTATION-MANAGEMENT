@@ -6,8 +6,8 @@ const { extractRequestMeta } = require('../services/activityLog.service');
 
 const getRefreshCookieOptions = () => ({
   httpOnly: true,
-  secure: env.isProduction,
-  sameSite: env.isProduction ? 'none' : 'lax',
+  secure: env.isCrossSiteHttps,
+  sameSite: env.isCrossSiteHttps ? 'none' : 'lax',
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: `${env.apiPrefix}/auth`,
 });
@@ -43,8 +43,8 @@ const logout = asyncHandler(async (req, res) => {
 
   res.clearCookie('refreshToken', {
     httpOnly: true,
-    secure: env.isProduction,
-    sameSite: env.isProduction ? 'none' : 'lax',
+    secure: env.isCrossSiteHttps,
+    sameSite: env.isCrossSiteHttps ? 'none' : 'lax',
     path: `${env.apiPrefix}/auth`,
   });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
+import { resolveAssetUrl } from '../../config/env';
 import Button from '../common/Button';
 import Card from '../common/Card';
 import Input from '../common/Input';
@@ -70,7 +71,7 @@ export function CompanyProfileForm({ settings, onSave, onUploadLogo, saving, upl
       <div className="settings-logo-box">
         <div className="settings-logo-preview">
           {settings?.logoUrl ? (
-            <img src={settings.logoUrl} alt="Company Logo" />
+            <img src={resolveAssetUrl(settings.logoUrl)} alt="Company Logo" />
           ) : (
             <span className="text-muted" style={{ fontSize: '0.75rem' }}>
               No logo uploaded

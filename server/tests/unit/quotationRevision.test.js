@@ -47,6 +47,7 @@ describe('Unit: Quotation PDF Template & Revision Rendering', () => {
       cgstAmount: 0,
       sgstAmount: 0,
       igstAmount: 18000,
+      totalGst: 18000,
       roundOff: 0,
       grandTotal: 118000,
       amountInWords: 'Rupees One Lakh Eighteen Thousand Only',
@@ -55,11 +56,11 @@ describe('Unit: Quotation PDF Template & Revision Rendering', () => {
 
     const html = await renderQuotationHtml({ quotation: revisedQuotation, settings });
 
-    assert.ok(html.includes('Revision R1'));
+    assert.ok(html.includes('<strong>Revision:</strong> R1'));
     assert.ok(!html.includes('<script>alert("xss")</script>'));
     assert.ok(html.includes('&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;Apex Corp'));
-    assert.ok(html.includes('<td>IGST</td>'));
-    assert.ok(!html.includes('<td>CGST</td>'));
+    assert.ok(html.includes('<span>IGST</span>'));
+    assert.ok(!html.includes('<span>CGST</span>'));
     assert.ok(html.includes('Power'));
   });
 });

@@ -76,18 +76,24 @@ describe('Phase 5 Integration: Follow-up System, Reminders, Cron Jobs, Dashboard
     assert.equal(leadRes.status, 201);
     leadId = leadRes.json.data._id;
 
-    const custRes = await apiRequest('/customers', {
-      method: 'POST',
-      token: adminToken,
-      body: {
-        companyName: 'Orbit Heavy Fab Pvt Ltd',
-        contactPersonName: 'Vikram Patel',
-        mobile: '9825088888',
-        email: 'vikram@orbitfab.example',
-      },
-    });
-    assert.equal(custRes.status, 201);
-    customerId = custRes.json.data._id;
+    // syncLeadToCustomer automatically links or creates the customer upon Lead creation
+    const syncedCustomer = leadRes.json.data.convertedCustomerId;
+    if (syncedCustomer) {
+      customerId = typeof syncedCustomer === 'object' ? syncedCustomer._id : syncedCustomer;
+    } else {
+      const custRes = await apiRequest('/customers', {
+        method: 'POST',
+        token: adminToken,
+        body: {
+          companyName: 'Orbit Heavy Fab Pvt Ltd',
+          contactPersonName: 'Vikram Patel',
+          mobile: '9825088888',
+          email: 'vikram@orbitfab.example',
+        },
+      });
+      assert.equal(custRes.status, 201);
+      customerId = custRes.json.data._id;
+    }
 
     const activeQuoteRes = await apiRequest('/quotations', {
       method: 'POST',
@@ -125,7 +131,9 @@ describe('Phase 5 Integration: Follow-up System, Reminders, Cron Jobs, Dashboard
     });
     await Quotation.deleteMany({ _id: { $in: [activeQuoteId, expiredQuoteId].filter(Boolean) } });
     if (leadId) await Lead.deleteOne({ _id: leadId });
-    if (customerId) await Customer.deleteOne({ _id: customerId });
+    await Customer.deleteMany({
+      $or: [{ _id: customerId }, { sourceLeadId: leadId }].filter((c) => Object.values(c)[0]),
+    });
     await ActivityLog.deleteMany({
       entityId: {
         $in: [...createdFollowUpIds, activeQuoteId, expiredQuoteId, leadId, customerId].filter(Boolean),

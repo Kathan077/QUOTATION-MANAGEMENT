@@ -1,5 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+
+if (!process.env.PUPPETEER_CACHE_DIR && (process.env.RENDER || process.platform === 'linux')) {
+  process.env.PUPPETEER_CACHE_DIR = path.resolve(__dirname, '../../.cache/puppeteer');
+}
+
 const puppeteer = require('puppeteer');
 const Quotation = require('../models/Quotation.model');
 const { TAX_TYPES, ACTIVITY_MODULES, ACTIVITY_ACTIONS } = require('../config/constants');

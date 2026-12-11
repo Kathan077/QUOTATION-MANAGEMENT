@@ -14,6 +14,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import ProductFormModal from '../../components/products/ProductFormModal';
 import { PERMISSIONS } from '../../config/permissions';
 import { ROUTES } from '../../config/routes';
+import { resolveAssetUrl } from '../../config/env';
 import { useToast } from '../../context/ToastContext';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useModal } from '../../hooks/useModal';
@@ -109,7 +110,7 @@ export function ProductsListPage() {
   const getPrimaryImage = (row) => {
     const imgs = row.images || [];
     const primary = imgs.find((i) => i.isPrimary) || imgs[0];
-    return primary?.url || '';
+    return resolveAssetUrl(primary?.url || '');
   };
 
   const columns = [

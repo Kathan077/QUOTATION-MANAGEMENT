@@ -67,15 +67,11 @@ const buildCompletedFollowUpMatch = async (scopedBase) => {
   };
 };
 
-const resolveRecordedFollowUpStatus = ({ followUpStatus, currentQuotationStatus, currentStatus }) => {
+const resolveRecordedFollowUpStatus = ({ followUpStatus, currentQuotationStatus }) => {
   if (followUpStatus) return followUpStatus;
-  if (currentQuotationStatus === 'Under Negotiation') return FOLLOW_UP_STATUSES.NEGOTIATION;
-  if (currentQuotationStatus === 'On Hold') return FOLLOW_UP_STATUSES.ON_HOLD;
   if (currentQuotationStatus === 'Lost') return FOLLOW_UP_STATUSES.LOST;
   if (currentQuotationStatus === 'Won') return FOLLOW_UP_STATUSES.WON;
-  return currentStatus === FOLLOW_UP_STATUSES.OVERDUE
-    ? FOLLOW_UP_STATUSES.PENDING
-    : currentStatus || FOLLOW_UP_STATUSES.PENDING;
+  return FOLLOW_UP_STATUSES.COMPLETED;
 };
 
 const toDayStamp = (date = new Date()) => new Date(date).toISOString().slice(0, 10);
@@ -491,7 +487,7 @@ const recordFollowUpActivity = async ({ followUpId, payload, actor, reqMeta }) =
   assertRecordAccess(actor, 'followUps', initialFollowUp, OWNER_FIELDS);
 
   if (
-    initialFollowUp.status === FOLLOW_UP_STATUSES.COMPLETED ||
+    CLOSED_FOLLOWUP_STATUSES.includes(initialFollowUp.status) ||
     initialFollowUp.status === FOLLOW_UP_STATUSES.CANCELLED
   ) {
     throw ApiError.badRequest(
