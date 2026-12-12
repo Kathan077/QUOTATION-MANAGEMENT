@@ -8,6 +8,7 @@ const morgan = require('morgan');
 
 const { env } = require('./config/env');
 const logger = require('./config/logger');
+const ApiError = require('./utils/ApiError');
 const { apiLimiter } = require('./middlewares/rateLimiter.middleware');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
 const apiV1Routes = require('./routes');
@@ -24,16 +25,21 @@ app.use(
   })
 );
 
+const LOCAL_DEV_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 const isOriginAllowed = (origin) => {
   if (!origin) return true;
   const normalized = String(origin).trim().replace(/\/+$/, '');
   if (env.clientUrls.includes('*') || env.clientUrls.includes(normalized)) {
     return true;
   }
+  if (!env.isCrossSiteHttps && LOCAL_DEV_ORIGIN_PATTERN.test(normalized)) {
+    return true;
+  }
   return env.allowedOriginPatterns.some((pattern) => pattern.test(normalized));
 };
 
-// CORS policy allowing configured client origins and project Vercel deployments
+// CORS policy allowing configured client origins, project Vercel deployments, and local dev ports
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -41,7 +47,7 @@ app.use(
         return callback(null, true);
       }
       logger.warn('CORS blocked origin', { origin });
-      return callback(new Error(`Origin ${origin} not allowed by CORS policy`));
+      return callback(ApiError.forbidden(`Origin ${origin} not allowed by CORS policy`, 'CORS_NOT_ALLOWED'));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

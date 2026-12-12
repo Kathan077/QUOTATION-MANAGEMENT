@@ -206,6 +206,22 @@ describe('Hardening Integration: Duplicate Guards, Idempotency, Transactions, Ca
       'https://quotation-management-wheat.vercel.app'
     );
     assert.equal(vercelCors.headers.get('access-control-allow-credentials'), 'true');
+
+    const localAltPortCors = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5174',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type,Authorization',
+      },
+    });
+    assert.equal(localAltPortCors.status, 204);
+    assert.equal(localAltPortCors.headers.get('access-control-allow-origin'), 'http://localhost:5174');
+
+    const blockedCors = await fetch(`${baseUrl}/api/v1/health/live`, {
+      headers: { Origin: 'https://untrusted.example.com' },
+    });
+    assert.equal(blockedCors.status, 403);
   });
 
   it('caches reference data (settings, categories, assignable users, dashboard) and invalidates on writes', async () => {
